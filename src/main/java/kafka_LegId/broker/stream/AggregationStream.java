@@ -15,6 +15,8 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.kafka.support.serializer.JsonSerde;
 import org.springframework.stereotype.Component;
 
+import java.util.function.Function;
+
 @Component
 public class AggregationStream {
 
@@ -131,81 +133,52 @@ public class AggregationStream {
                 builder.stream("takeOffTime", Consumed.with(stringSerde, takeOffTimeJsonSerde));
 
         KStream<String, AggregationEvent> delayAggregate =
-                delayEvent.mapValues(delay -> new AggregationEvent(delay.getFlightInfo(), delay, null, null, null, null, null, null, null, null, null, null, null))
-                        .selectKey(
-                                (k, v) -> v.getDelayEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null); // remove only null key
+                keyByLegId(delayEvent, delay ->
+                        new AggregationEvent(delay.getFlightInfo(), delay, null, null, null, null, null, null, null, null, null, null, null));
 
         KStream<String, AggregationEvent> diversionAggregate =
-                diversionEvent.mapValues(diversion ->
-                                new AggregationEvent(diversion.getFlightInfo(), null, diversion, null, null, null, null, null, null, null, null, null, null))
-                        .selectKey((k, v) -> v.getDiversionEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
+                keyByLegId(diversionEvent, diversion ->
+                        new AggregationEvent(diversion.getFlightInfo(), null, diversion, null, null, null, null, null, null, null, null, null, null));
 
         KStream<String, AggregationEvent> doorCloseAggregation =
-                doorCloseEvent.mapValues(doorClose -> new AggregationEvent(doorClose.getFlightInfo(), null, null, doorClose, null, null, null, null, null, null, null, null, null))
-                        .selectKey((k, v) -> v.getDoorCloseEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
+                keyByLegId(doorCloseEvent, doorClose ->
+                        new AggregationEvent(doorClose.getFlightInfo(), null, null, doorClose, null, null, null, null, null, null, null, null, null));
 
         KStream<String, AggregationEvent> equipmentAggregation =
-                equipmentEvent.mapValues(equipment -> new AggregationEvent(equipment.getFlightInfo(), null, null, null, equipment, null, null, null, null, null, null, null, null))
-                        .selectKey((k, v) -> v.getEquipmentEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
-
-//        KStream<String, AggregationEvent> doorAggregate =
-//                doorCloseEvent.mapValues(doorClose -> new AggregationEvent(doorClose.getFlightInfo(), null, null, doorClose, null, null, null, null, null, null, null, null, null))
-//                        .selectKey((k, v) -> v.getDoorCloseEvent() != null ? v.getDoorCloseEvent().getFlightInfo().getLegId() : null)
-//                        .filter((k, v) -> k != null);
-
+                keyByLegId(equipmentEvent, equipment ->
+                        new AggregationEvent(equipment.getFlightInfo(), null, null, null, equipment, null, null, null, null, null, null, null, null));
 
         KStream<String, AggregationEvent> flightCancelAggregation =
-                flightCancelEvent.mapValues(flightCancel -> new AggregationEvent(flightCancel.getFlightInfo(), null, null, null, null, flightCancel, null, null, null, null, null, null, null))
-                        .selectKey((k, v) -> v.getFlightCancelEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
+                keyByLegId(flightCancelEvent, flightCancel ->
+                        new AggregationEvent(flightCancel.getFlightInfo(), null, null, null, null, flightCancel, null, null, null, null, null, null, null));
 
         KStream<String, AggregationEvent> flightDeleteAggregate =
-                flightDeleteEvent.mapValues(flightDelete ->
-                                new AggregationEvent(flightDelete.getFlightInfo(), null, null, null, null, null, flightDelete, null, null, null, null, null, null))
-                        .selectKey((k, v) -> v.getFlightDelete() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
+                keyByLegId(flightDeleteEvent, flightDelete ->
+                        new AggregationEvent(flightDelete.getFlightInfo(), null, null, null, null, null, flightDelete, null, null, null, null, null, null));
 
         KStream<String, AggregationEvent> flightReturnAggregate =
-                flightReturnEvent.mapValues(
-                                flightReturn -> new AggregationEvent(flightReturn.getFlightInfo(), null, null, null, null, null, null, flightReturn, null, null, null, null, null))
-                        .selectKey((k, v) -> v.getFlightReturnEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
+                keyByLegId(flightReturnEvent, flightReturn ->
+                        new AggregationEvent(flightReturn.getFlightInfo(), null, null, null, null, null, null, flightReturn, null, null, null, null, null));
 
         KStream<String, AggregationEvent> gateChangeAggregate =
-                gateChangeEvent.mapValues(gateChange -> new AggregationEvent(gateChange.getFlightInfo(), null, null, null, null, null, null, null, gateChange, null, null, null, null))
-                        .selectKey((k, v) -> v.getGateChangeEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
+                keyByLegId(gateChangeEvent, gateChange ->
+                        new AggregationEvent(gateChange.getFlightInfo(), null, null, null, null, null, null, null, gateChange, null, null, null, null));
 
         KStream<String, AggregationEvent> inBlockTimeAggregate =
-                inBlockTimeEventK.mapValues(inBlockTime -> new AggregationEvent(inBlockTime.getFlightInfo(), null, null, null, null, null, null, null, null, inBlockTime, null, null, null))
-                        .selectKey((k, v) -> v.getInBlockTimeEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
+                keyByLegId(inBlockTimeEventK, inBlockTime ->
+                        new AggregationEvent(inBlockTime.getFlightInfo(), null, null, null, null, null, null, null, null, inBlockTime, null, null, null));
 
         KStream<String, AggregationEvent> landingTimeAggregate =
-                landingTimeEvent.mapValues(landingTime -> new AggregationEvent(landingTime.getFlightInfo(), null, null, null, null, null, null, null, null, null, landingTime, null, null))
-                        .selectKey((k, v) -> v.getLandingTimeEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
+                keyByLegId(landingTimeEvent, landingTime ->
+                        new AggregationEvent(landingTime.getFlightInfo(), null, null, null, null, null, null, null, null, null, landingTime, null, null));
 
         KStream<String, AggregationEvent> offBlockTimeAggregate =
-                offBlockTimeEvent.mapValues(offBlockTime -> new AggregationEvent(offBlockTime.getFlightInfo(), null, null, null, null, null, null, null, null, null, null, offBlockTime, null))
-                        .selectKey((k, v) -> v.getOffBlockTimeEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
-
+                keyByLegId(offBlockTimeEvent, offBlockTime ->
+                        new AggregationEvent(offBlockTime.getFlightInfo(), null, null, null, null, null, null, null, null, null, null, offBlockTime, null));
 
         KStream<String, AggregationEvent> takeOffTimeAggregate =
-                takeOffTimeEvent.mapValues(takeOffTime -> new AggregationEvent(takeOffTime.getFlightInfo(), null, null, null, null, null, null, null, null, null, null, null, takeOffTime))
-                        .selectKey((k, v) -> v.getTakeOffTimeEvent() != null ? v.getFlightInfo().getLegId() : null)
-                        .filter((k, v) -> k != null);
+                keyByLegId(takeOffTimeEvent, takeOffTime ->
+                        new AggregationEvent(takeOffTime.getFlightInfo(), null, null, null, null, null, null, null, null, null, null, null, takeOffTime));
 
         // Step 3: Merge All Stream
         KStream<String, AggregationEvent> merged = delayAggregate
@@ -250,6 +223,11 @@ public class AggregationStream {
 
                                     if (value.getDoorCloseEvent() != null) {
                                         agg.setDoorClose(doorProcessor.doorCloseProcessor(value.getDoorCloseEvent(), agg.getDoorClose()));
+                                    }
+
+                                    if (value.getEquipmentEvent() != null) {
+                                        agg.setEquipmentEvent(equipmentProcessor.equipmentProcessor(
+                                                agg.getEquipmentEvent(), value.getEquipmentEvent()));
                                     }
 
                                     if (value.getFlightCancelEvent() != null) {
@@ -305,6 +283,16 @@ public class AggregationStream {
                 }
         );
     }
+    private <T> KStream<String, AggregationEvent> keyByLegId(
+            KStream<String, T> events, Function<T, AggregationEvent> wrapEvent) {
+        return events.filter((key, event) -> event != null)
+                .mapValues(wrapEvent::apply)
+                .filter((key, event) -> event.getFlightInfo() != null
+                        && event.getFlightInfo().getLegId() != null
+                        && !event.getFlightInfo().getLegId().isBlank())
+                .selectKey((key, event) -> event.getFlightInfo().getLegId());
+    }
+
     // objectMapper.writeValueAsString -> this method used to use for convert java object into JSON String
     // redisTemplate.opsForValue() -> this method used to store key-value format . it provide method like get, set
 }
